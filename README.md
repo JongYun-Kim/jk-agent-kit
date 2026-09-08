@@ -37,11 +37,21 @@ this repo being deleted, which is what a container wants.
 `git pull` takes effect with no reinstall. For a machine where you actually edit
 these files. An existing real directory is moved aside to `.bak` first.
 
+Two consequences worth knowing: the clone has to stay where it is, because
+moving or deleting it leaves a dangling link and the status line silently stops
+rendering; and editing a file through `~/.claude/statusline/` is editing the
+repo, so the change shows up in `git status`. Switching back with a plain
+`./install.sh statusline` replaces the symlink with a real copied directory.
+
 `settings.json` is **merged, not overwritten**: only the keys a component owns
 are set, and everything else on that machine is left alone. The file is backed
 up to `settings.json.bak` once per run — before any component touches it, so the
 backup is the true original even with `--all`. A `settings.json` that is not
 valid JSON aborts the run untouched. Installing is safe to repeat.
+
+`settings.json.bak` holds the state from just before the **most recent** run,
+which is what you want to undo that run — but it means a second run overwrites
+it. To keep the pre-kit original, copy it somewhere after the first install.
 
 `CLAUDE_HOME` overrides the `~/.claude` target, which is useful for a dry run:
 

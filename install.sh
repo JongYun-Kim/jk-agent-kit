@@ -44,12 +44,16 @@ command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
 
 place() {  # place <src-dir> <dest-dir>
   local src="$1" dst="$2"
+  mkdir -p "$(dirname "$dst")"   # ~/.claude may not exist yet on a new machine
   if [ "$MODE" = link ]; then
     [ -e "$dst" ] && [ ! -L "$dst" ] && { mv "$dst" "$dst.bak"; echo "  moved existing $dst -> $dst.bak"; }
     rm -f "$dst"
     ln -s "$src" "$dst"
     echo "  linked $dst -> $src"
   else
+    # A leftover symlink from --link would make cp resolve through it and copy
+    # each file onto itself; drop it first so copy mode can take over.
+    if [ -L "$dst" ]; then rm -f "$dst"; echo "  replaced symlink $dst with a real directory"; fi
     mkdir -p "$dst"
     cp -f "$src"/* "$dst"/
     echo "  copied $src/* -> $dst/"
