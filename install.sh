@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Install components of this kit into ~/.claude on the current machine.
 #
-#   ./install.sh                     list components
-#   ./install.sh statusline          copy statusline/ into ~/.claude, wire settings.json
-#   ./install.sh statusline --link   symlink instead of copy (tracks git pull)
-#   ./install.sh statusline --short  use the 2-line status line
-#   ./install.sh --all               every component
+#   ./install.sh                       list components
+#   ./install.sh statusline            copy statusline/ into ~/.claude, wire settings.json
+#   ./install.sh attribution           strip Claude attribution from commits and PRs
+#   ./install.sh statusline --link     symlink instead of copy (tracks git pull)
+#   ./install.sh statusline --short    use the 2-line status line
+#   ./install.sh --all                 every component
 #
 # Copy is the default: the target keeps working if this repo is deleted, which
 # is what containers want. --link is for a machine where you want `git pull` to
@@ -14,7 +15,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${CLAUDE_HOME:-$HOME/.claude}"
-COMPONENTS=(statusline)
+COMPONENTS=(statusline attribution)
 
 MODE=copy
 VARIANT=long
@@ -58,10 +59,10 @@ place() {  # place <src-dir> <dest-dir>
 # Merge one top-level key from a fragment into ~/.claude/settings.json, leaving
 # every other key alone. A whole-file copy would silently drop the machine's
 # own permissions/env/model settings.
-merge_settings() {  # merge_settings <fragment.json> [sed-expr for command]
+merge_settings() {  # merge_settings <fragment.json> [statusline script basename]
   local frag="$1" fixup="${2:-}"
   python3 - "$DEST/settings.json" "$frag" "$fixup" <<'PY'
-import json, os, shutil, sys
+import json, os, sys
 target, frag, fixup = sys.argv[1], sys.argv[2], sys.argv[3]
 new = json.load(open(frag))
 if fixup:
@@ -72,8 +73,6 @@ if os.path.exists(target):
         cur = json.load(open(target))
     except json.JSONDecodeError:
         sys.exit(f"  {target} is not valid JSON — fix it, then rerun")
-    shutil.copy2(target, target + ".bak")
-    print(f"  backed up {target} -> {target}.bak")
 os.makedirs(os.path.dirname(target), exist_ok=True)
 cur.update(new)
 with open(target, "w") as f:
@@ -82,6 +81,13 @@ with open(target, "w") as f:
 print(f"  set {', '.join(new)} in {target}")
 PY
 }
+
+# One backup per run, not per component: with --all, a per-component backup
+# would leave .bak holding a half-installed file instead of the original.
+if [ -f "$DEST/settings.json" ]; then
+  cp -p "$DEST/settings.json" "$DEST/settings.json.bak"
+  echo "backed up $DEST/settings.json -> settings.json.bak"
+fi
 
 for c in "${WANTED[@]}"; do
   case "$c" in
@@ -92,6 +98,12 @@ for c in "${WANTED[@]}"; do
       merge_settings "$REPO/settings/statusline.json" \
         "$([ "$VARIANT" = short ] && echo statusline-short || echo '')"
       echo "  restart Claude Code to pick it up"
+      ;;
+    attribution)
+      # Settings-only: no files to place.
+      echo "attribution:"
+      merge_settings "$REPO/settings/attribution.json"
+      echo "  commits and PRs will carry no Claude attribution"
       ;;
     *)
       echo "unknown component: $c (have: ${COMPONENTS[*]})" >&2; exit 2 ;;

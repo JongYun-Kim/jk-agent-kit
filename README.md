@@ -8,7 +8,7 @@ them from GitHub and apply them in one command.
 ```bash
 git clone git@github.com:JongYun-Kim/jk-agent-kit.git ~/jk-agent-kit
 cd ~/jk-agent-kit
-./install.sh statusline
+./install.sh --all
 ```
 
 Then restart Claude Code.
@@ -22,11 +22,12 @@ git clone https://github.com/JongYun-Kim/jk-agent-kit.git ~/jk-agent-kit
 ## install.sh
 
 ```
-./install.sh                     list components
-./install.sh statusline          install one component
-./install.sh --all               install everything
-./install.sh statusline --short  component-specific option
-./install.sh statusline --link   symlink instead of copy
+./install.sh                         list components
+./install.sh statusline              install one component
+./install.sh statusline attribution  install several
+./install.sh --all                   install everything
+./install.sh statusline --short      component-specific option
+./install.sh statusline --link       symlink instead of copy
 ```
 
 **copy (default)** — files are copied into `~/.claude/`. The install survives
@@ -37,8 +38,10 @@ this repo being deleted, which is what a container wants.
 these files. An existing real directory is moved aside to `.bak` first.
 
 `settings.json` is **merged, not overwritten**: only the keys a component owns
-are set, everything else on that machine is left alone, and the previous file is
-saved as `settings.json.bak`. Installing is safe to repeat.
+are set, and everything else on that machine is left alone. The file is backed
+up to `settings.json.bak` once per run — before any component touches it, so the
+backup is the true original even with `--all`. A `settings.json` that is not
+valid JSON aborts the run untouched. Installing is safe to repeat.
 
 `CLAUDE_HOME` overrides the `~/.claude` target, which is useful for a dry run:
 
@@ -53,9 +56,10 @@ under `~/.claude/` after install.
 
 ```
 claude/
-  statusline/     # status line scripts + ctx/sid helpers
-settings/
-  statusline.json # settings.json fragment merged by the installer
+  statusline/        # status line scripts + ctx/sid helpers
+settings/            # settings.json fragments merged by the installer
+  statusline.json
+  attribution.json
 install.sh
 ```
 
@@ -63,14 +67,20 @@ install.sh
 
 | component | installs to | what it is |
 |---|---|---|
-| `statusline` | `~/.claude/statusline/` | 4- or 2-line status line (git, model, context, GPU, training runs) plus `ctx.sh` / `sid.sh` helpers — see [its README](claude/statusline/README.md) |
+| `statusline` | `~/.claude/statusline/` + `statusLine` key | 4- or 2-line status line (git, model, context, GPU, training runs) plus `ctx.sh` / `sid.sh` helpers — see [its README](claude/statusline/README.md) |
+| `attribution` | `attribution` key only | strips Claude attribution from git commits and PRs — no `Co-Authored-By` trailer, no generated-with line, no session URL |
 
 Requires `python3` on the target machine; the installer checks for it.
 
+A component can be files, settings, or both. `attribution` is settings-only, so
+it has no directory under `claude/`.
+
 ## Adding a component
 
-1. Put its files under `claude/<name>/`, matching where they belong in `~/.claude/`.
-2. If it needs settings, add `settings/<name>.json` with only the keys it owns.
+1. If it has files, put them under `claude/<name>/`, matching where they belong
+   in `~/.claude/`. Settings-only components skip this.
+2. If it needs settings, add `settings/<name>.json` holding only the keys it
+   owns — never a whole settings.json, or installing it would wipe the rest.
 3. Add `<name>` to `COMPONENTS` and a `case` branch in `install.sh`.
 4. Add a row to the table above.
 
