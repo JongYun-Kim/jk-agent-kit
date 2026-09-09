@@ -3,6 +3,7 @@
 #
 #   ./install.sh                       list components
 #   ./install.sh statusline            copy statusline/ into ~/.claude, wire settings.json
+#   ./install.sh probe                 copy probe/ into ~/.claude (session probes, no settings)
 #   ./install.sh attribution           strip Claude attribution from commits and PRs
 #   ./install.sh statusline --link     symlink instead of copy (tracks git pull)
 #   ./install.sh statusline --short    use the 2-line status line
@@ -15,7 +16,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${CLAUDE_HOME:-$HOME/.claude}"
-COMPONENTS=(statusline attribution)
+COMPONENTS=(statusline probe attribution)
 
 MODE=copy
 VARIANT=long
@@ -28,7 +29,7 @@ for arg in "$@"; do
     --short) VARIANT=short ;;
     --long)  VARIANT=long ;;
     --all)   WANTED=("${COMPONENTS[@]}") ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown option: $arg" >&2; exit 2 ;;
     *)  WANTED+=("$arg") ;;
   esac
@@ -101,7 +102,21 @@ for c in "${WANTED[@]}"; do
       if [ "$MODE" = copy ]; then chmod +x "$DEST"/statusline/*.sh; fi
       merge_settings "$REPO/settings/statusline.json" \
         "$([ "$VARIANT" = short ] && echo statusline-short || echo '')"
+      # sid.sh used to live here and moved to the probe component. Copy mode
+      # never deletes, so an install predating the move would keep serving a
+      # stale copy from the old path.
+      if [ "$MODE" = copy ] && [ ! -L "$DEST/statusline" ] && [ -f "$DEST/statusline/sid.sh" ]; then
+        rm -f "$DEST/statusline/sid.sh"
+        echo "  removed stale sid.sh (now in the probe component)"
+      fi
       echo "  restart Claude Code to pick it up"
+      ;;
+    probe)
+      # Files-only: run on demand, nothing to wire into settings.json.
+      echo "probe:"
+      place "$REPO/claude/probe" "$DEST/probe"
+      if [ "$MODE" = copy ]; then chmod +x "$DEST"/probe/*.sh; fi
+      echo "  session probes ready: ~/.claude/probe/cache.sh, sid.sh"
       ;;
     attribution)
       # Settings-only: no files to place.

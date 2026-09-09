@@ -1,6 +1,6 @@
 # Claude Code status line + helpers
 
-Four standalone files, installed to `~/.claude/statusline/`. Install them with
+Three standalone files, installed to `~/.claude/statusline/`. Install them with
 the kit's installer from the repo root:
 
 ```bash
@@ -24,10 +24,13 @@ works.
 | `statusline-long.sh`  | 4-line status line: git / model / session / training |
 | `statusline-short.sh` | 2-line compact version of the same |
 | `ctx.sh`              | prints this session's context length for Claude to read |
-| `sid.sh`              | prints the session id, copies it via OSC 52 where possible |
 
 Both status line scripts also write `<scratchpad>/context.json` on every render;
-`ctx.sh` reads that file, so it only works while a status line is active.
+`ctx.sh` reads that file, so it only works while a status line is active. That
+dependency is why `ctx.sh` lives here and the other one-line probes do not:
+`sid.sh` and `cache.sh` read the transcript instead and are installed by the
+[`probe`](../probe/README.md) component. `sid.sh` used to sit in this directory
+— reinstalling `statusline` in copy mode deletes the stale copy.
 
 The two `statusline-*.sh` files are Python despite the extension — the shebang
 is `#!/usr/bin/env python3` and the settings entry names the path explicitly, so

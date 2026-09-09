@@ -2,7 +2,7 @@
 # Print the current Claude Code session id, and copy it to the local clipboard
 # when the terminal will accept an OSC 52 sequence.
 #
-# Inside Claude Code (`! ~/.claude/statusline/sid.sh`) the TUI captures output
+# Inside Claude Code (`! ~/.claude/probe/sid.sh`) the TUI captures output
 # and the sequence never reaches the terminal, so this only prints. Run it from
 # a plain shell on the same machine to actually copy: the session id is then
 # recovered from the most recently written transcript.
