@@ -1,42 +1,55 @@
 #!/bin/bash
-# Context length for the current session, read from the snapshot the status line
-# writes on every render. One machine-parseable line — read by Claude, not by a
-# person, so no prose and no thousands separators.
+# Context length for the current MAIN session, read from the session transcript
+# instead of the status-line snapshot, so it also works in sessions with no
+# status line or no scratchpad_dir (where a snapshot reader finds nothing).
+# One machine-parseable line.
 #
-#   ctx.sh              -> context=243063 window=1M
-#   ctx.sh -p           -> ... pct=24.3
-#   ctx.sh -a           -> ... age_s=4
-#   ctx.sh --all        -> both
-#   failure             -> context=na reason=no_session|no_snapshot
+#   ctx.sh       -> context=61870 calls=12 age_s=5 model=claude-... source=transcript
+#   failure      -> context=na reason=no_session|no_transcript|no_usage
 #
-# context counts the *next* request's input (last input + last output); the turn
-# in flight is not included, so treat it as a lower bound. age_s is how long ago
-# the status line last rendered — a large age means stale, not steady.
-want_pct=0; want_age=0
-for arg in "$@"; do
-  case "$arg" in
-    -p|--pct)  want_pct=1 ;;
-    -a|--age)  want_age=1 ;;
-    --all)     want_pct=1; want_age=1 ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
-    *) echo "context=na reason=bad_arg:$arg"; exit 2 ;;
-  esac
-done
+# context = input + cache_read + cache_creation + output of the last RECORDED
+# API call (the same quantity the status line shows). A call is written to the
+# transcript only after it finishes, so the call in flight and the tool results
+# after the last call are missing: a lower bound, one call behind.
+# Subagent calls live in separate files and are not counted (ctx_agents.sh).
+# No window/pct: the transcript does not record the context window size.
+case "${1:-}" in
+  "") ;;
+  -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+  *) echo "context=na reason=bad_arg:$1"; exit 2 ;;
+esac
 
 sid="${CLAUDE_CODE_SESSION_ID:-}"
 [ -z "$sid" ] && { echo "context=na reason=no_session"; exit 1; }
-f=$(ls -t /tmp/claude-*/*/"$sid"/scratchpad/context.json 2>/dev/null | head -1)
-[ -z "$f" ] && { echo "context=na reason=no_snapshot"; exit 1; }
+cfg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+f=$(ls -t "$cfg"/projects/*/"$sid".jsonl 2>/dev/null | head -1)
+[ -z "$f" ] && { echo "context=na reason=no_transcript"; exit 1; }
 
-python3 - "$f" "$want_pct" "$want_age" <<'PY'
-import json, sys, time
-d = json.load(open(sys.argv[1]))
-w = int(d["context_window_size"] or 0)
-if w and w % 1_000_000 == 0:  win = f"{w // 1_000_000}M"
-elif w and w % 1_000 == 0:    win = f"{w // 1_000}K"
-else:                         win = str(w)
-out = [f"context={d['context_now']}", f"window={win}"]
-if sys.argv[2] == "1": out.append(f"pct={d['context_pct']}")
-if sys.argv[3] == "1": out.append(f"age_s={int(time.time() - d['updated_at'])}")
-print(" ".join(out))
+python3 - "$f" <<'PY'
+import datetime, json, sys
+ids, last, last_ts, model = set(), None, None, None
+with open(sys.argv[1], encoding="utf-8", errors="replace") as fh:
+    for line in fh:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue  # a line still being appended
+        if rec.get("type") != "assistant" or rec.get("isSidechain"):
+            continue
+        msg = rec.get("message") or {}
+        u, mid = msg.get("usage"), msg.get("id")
+        if not u or not mid:
+            continue
+        ids.add(mid)
+        last, last_ts, model = u, rec.get("timestamp"), msg.get("model")
+if not last:
+    print("context=na reason=no_usage"); sys.exit(1)
+ctx = sum(last.get(k, 0) or 0 for k in (
+    "input_tokens", "cache_read_input_tokens",
+    "cache_creation_input_tokens", "output_tokens"))
+age = "na"
+if last_ts:
+    t = datetime.datetime.fromisoformat(last_ts.replace("Z", "+00:00"))
+    age = int((datetime.datetime.now(datetime.timezone.utc) - t).total_seconds())
+print(f"context={ctx} calls={len(ids)} age_s={age} model={model or 'na'} source=transcript")
 PY

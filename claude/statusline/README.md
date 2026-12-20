@@ -23,13 +23,18 @@ works.
 |---|---|
 | `statusline-long.sh`  | 4-line status line: git / model / session / training |
 | `statusline-short.sh` | 2-line compact version of the same |
-| `ctx.sh`              | prints this session's context length for Claude to read |
+| `ctx.sh`              | prints this session's context length for Claude to read (from the transcript) |
+| `ctx_agents.sh`       | context length of every subagent of this session (run by the main session) |
+| `ctx_self.sh`         | context length of the calling subagent (`ctx_self.sh TAG`) |
+| `ctx_sub.py`          | backend of `ctx_agents.sh` / `ctx_self.sh` |
 
-Both status line scripts also write `<scratchpad>/context.json` on every render;
-`ctx.sh` reads that file, so it only works while a status line is active. That
-dependency is why `ctx.sh` lives here and the other one-line probes do not:
-`sid.sh` and `cache.sh` read the transcript instead and are installed by the
-[`probe`](../probe/README.md) component. `sid.sh` used to sit in this directory
+Both status line scripts also write `<scratchpad>/context.json` on every render.
+`ctx.sh` does not depend on it: it reads the session transcript under
+`~/.claude/projects/`, so it also works with no status line, or when the harness
+passes no `scratchpad_dir` to the status line. It and the `ctx_*` helpers stay in
+this directory so their installed paths do not change; `sid.sh` and `cache.sh`
+are installed by the [`probe`](../probe/README.md) component. `sid.sh` used to
+sit in this directory
 — reinstalling `statusline` in copy mode deletes the stale copy.
 
 The two `statusline-*.sh` files are Python despite the extension — the shebang

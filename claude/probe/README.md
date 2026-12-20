@@ -20,9 +20,9 @@ That copies this directory to `~/.claude/probe/`. Nothing is written to
 
 Every probe reads the session's own transcript under `~/.claude/projects/`, so
 they work with no status line installed — that is the point of keeping them out
-of the `statusline` component. `ctx.sh` is the exception and stays there: it
-reads the snapshot the status line writes on each render, so it is useless
-without one.
+of the `statusline` component. The context-length helpers (`ctx.sh`,
+`ctx_agents.sh`, `ctx_self.sh`) read the transcript too, but live in
+`statusline` so their installed paths do not change.
 
 ## cache.sh
 

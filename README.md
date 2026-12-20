@@ -66,7 +66,7 @@ under `~/.claude/` after install.
 
 ```
 claude/
-  statusline/        # status line scripts + the ctx.sh helper that reads them
+  statusline/        # status line scripts + context-length helpers (ctx*.sh)
   probe/             # one-line session probes: cache.sh, sid.sh
 settings/            # settings.json fragments merged by the installer
   statusline.json
@@ -78,7 +78,7 @@ install.sh
 
 | component | installs to | what it is |
 |---|---|---|
-| `statusline` | `~/.claude/statusline/` + `statusLine` key | 4- or 2-line status line (git, model, context, GPU, training runs) plus the `ctx.sh` helper — see [its README](claude/statusline/README.md) |
+| `statusline` | `~/.claude/statusline/` + `statusLine` key | 4- or 2-line status line (git, model, context, GPU, training runs) plus the context-length helpers `ctx.sh` (main session) and `ctx_agents.sh` / `ctx_self.sh` (subagents), all read from the transcript — see [its README](claude/statusline/README.md) |
 | `probe` | `~/.claude/probe/` only | one-line `key=value` probes Claude can read mid-session: `cache.sh` (is the prompt cache still warm) and `sid.sh` (session id) — see [its README](claude/probe/README.md) |
 | `attribution` | `attribution` key only | strips Claude attribution from git commits and PRs — no `Co-Authored-By` trailer, no generated-with line, no session URL |
 
